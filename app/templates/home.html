@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Attendance — Welcome</title>
+  <style>
+    :root{
+      --bg: #080b14;
+      --text: #eaf0ff;
+      --muted: rgba(234,240,255,0.80);
+      --primary: #6d5efc;
+      --teal: #2dd4bf;
+      --violet: #8b5cf6;
+      --radius: 20px;
+      --ease: cubic-bezier(.2,.8,.2,1);
+      --shadow: 0 18px 70px rgba(0,0,0,0.35);
+      --ring: 0 0 0 3px rgba(99,102,241,.35);
+      --hub-scale: 1; /* will auto-adjust via JS to fit screen */
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%; overflow:hidden;} /* no scrollbars */
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji","Segoe UI Emoji";
+      color:var(--text);
+      background:
+        radial-gradient(1200px 800px at 10% -10%, rgba(109,94,252,0.10), transparent 55%),
+        radial-gradient(1000px 700px at 90% 0%, rgba(45,212,191,0.08), transparent 60%),
+        var(--bg);
+    }
+
+    /* Top-left brand/logo (crisp) */
+    .brand-pill{
+      position: fixed; top: 16px; left: 16px; z-index: 3;
+      display:flex; gap:12px; align-items:center;
+      padding: 12px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.06);
+      box-shadow: 0 14px 44px rgba(0,0,0,0.35);
+      transform: translate(0, -10px); opacity:0;
+      animation: brandIn .55s var(--ease) .05s forwards;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+    .brand-pill__mark{
+      width: 42px; height: 42px; border-radius: 14px;
+      display:grid; place-items:center; font-weight:900; font-size:14px;
+      background: linear-gradient(135deg, var(--primary), var(--violet) 55%, var(--teal));
+      box-shadow: 0 10px 28px rgba(109,94,252,0.28);
+      color:#0b1020;
+    }
+    .brand-pill__txt strong{ font-weight:800; font-size: 17px; line-height: 1; }
+    .brand-pill__txt small{ display:block; color: var(--muted); margin-top:3px; font-size: 13.5px; }
+    @keyframes brandIn{
+      from{ transform: translate(0,-12px); opacity:0; }
+      60% { transform: translate(0,0);     opacity:1; }
+      to  { transform: translate(0,0);     opacity:1; }
+    }
+
+    /* Centered hub (auto scales to fit) */
+    .hub{
+      position: absolute; inset: 0; z-index: 2;
+      display: grid; place-items: center;
+      pointer-events: none;
+    }
+    .hub__inner{
+      pointer-events: auto;
+      width: min(1020px, 94vw);
+      display: grid; gap: 22px; justify-items: center;
+      transform: translateY(0) scale(var(--hub-scale));
+      transform-origin: center center;
+      will-change: transform;
+      opacity: 0; animation: hubIn .55s var(--ease) .05s forwards;
+    }
+    @keyframes hubIn{ from{ opacity:0; transform: translateY(8px) scale(var(--hub-scale)); } to{ opacity:1; transform: translateY(0) scale(var(--hub-scale)); } }
+
+    /* Background blobs */
+    .blob{ position:absolute; width: 560px; height: 560px; border-radius: 999px; filter: blur(34px); opacity:.55; animation: float 10s ease-in-out infinite; z-index: 1; pointer-events:none; }
+    .blob--a{ left:-140px; top:-160px; background: rgba(109,94,252,0.55); animation-duration: 11s; }
+    .blob--b{ right:-160px; top:-120px; background: rgba(45,212,191,0.45); animation-duration: 13s; }
+    .blob--c{ left: 18%; bottom:-240px; background: rgba(139,92,246,0.35); animation-duration: 12s; }
+    @keyframes float{ 0%,100%{ transform: translate(0,0) scale(1);} 50%{ transform: translate(18px,-14px) scale(1.05);} }
+
+    /* Tiles grid */
+    .tiles{
+      width: 100%;
+      display:grid;
+      grid-template-columns: repeat(3, minmax(240px, 1fr));
+      gap: 18px;
+      justify-items: center;
+      align-items: center;
+      perspective: 1000px; /* for 3D tilt */
+    }
+
+    /* Tile + pro animations */
+    .tile{
+      position: relative;
+      width: 100%; max-width: 340px;
+      text-decoration:none; color:inherit;
+      border-radius: var(--radius);
+      isolation: isolate;
+      will-change: transform;
+      transform: translateY(6px); opacity: 0; animation: tileIn .55s var(--ease) forwards;
+    }
+    .tile:nth-child(1){ animation-delay: .10s; }
+    .tile:nth-child(2){ animation-delay: .16s; }
+    .tile:nth-child(3){ animation-delay: .22s; }
+
+    /* Gradient border shimmer */
+    .tile::before{
+      content:"";
+      position:absolute; inset:0; border-radius: inherit; padding: 1px;
+      background: linear-gradient(120deg, rgba(255,255,255,.15), var(--primary), var(--teal), var(--violet), rgba(255,255,255,.15));
+      background-size: 200% 100%;
+      opacity:.45; transition: opacity .25s var(--ease);
+      -webkit-mask: 
+         linear-gradient(#000 0 0) content-box,
+         linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+    }
+
+    /* Inner surface (tilted) */
+    .tile__inner{
+      position: relative;
+      border-radius: inherit;
+      padding: 18px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.12);
+      box-shadow: var(--shadow);
+      transform-style: preserve-3d;
+      will-change: transform;
+      transition: transform .25s var(--ease), background .25s var(--ease), border-color .25s var(--ease), box-shadow .25s var(--ease);
+      overflow: hidden;
+    }
+
+    /* Moving sheen streak */
+    .tile__inner::after{
+      content:"";
+      position:absolute; inset:-20%;
+      background: linear-gradient(115deg, transparent 45%, rgba(255,255,255,.18) 50%, transparent 55%);
+      transform: translateX(-120%) rotate(8deg);
+      transition: transform .8s var(--ease);
+      pointer-events: none;
+      mix-blend-mode: screen;
+    }
+
+    /* hover/active styles */
+    .tile:hover{ transform: translateY(-3px); }
+    .tile:hover::before{
+      opacity:.85;
+      animation: borderShift 2.6s linear infinite;
+    }
+    .tile:hover .tile__inner{
+      background: rgba(255,255,255,0.08);
+      border-color: rgba(255,255,255,0.18);
+      box-shadow: 0 24px 80px rgba(0,0,0,0.45);
+    }
+    .tile:hover .tile__inner::after{ transform: translateX(120%) rotate(8deg); }
+    .tile:active .tile__inner{ transform: translateZ(8px) scale(.995); }
+
+    @keyframes borderShift{ to{ background-position: 200% 0; } }
+    @keyframes tileIn{ from{ transform: translateY(10px); opacity:0; } to{ transform: translateY(0); opacity:1; } }
+
+    /* Tile content */
+    .tile__icon{
+      width: 60px; height: 60px; border-radius: 16px;
+      display:grid; place-items:center;
+      background: rgba(0,0,0,0.18); border: 1px solid rgba(255,255,255,0.12);
+      transform: translateZ(24px);
+    }
+    .tile__title{ font-size: 20px; font-weight: 800; margin-top: 6px; transform: translateZ(18px); }
+    .tile__sub{ color: var(--muted); font-size: 14px; transform: translateZ(12px); }
+
+    /* Click ripple */
+    .ripple{
+      position:absolute; pointer-events:none;
+      border-radius:50%;
+      background: radial-gradient(circle, rgba(255,255,255,.25) 0, rgba(255,255,255,.12) 40%, rgba(255,255,255,0) 70%);
+      transform: scale(0);
+      opacity:.85;
+      animation: ripple .6s var(--ease) forwards;
+      mix-blend-mode: screen;
+    }
+    @keyframes ripple{ to{ transform: scale(1); opacity:0; } }
+
+    /* Admin button */
+    .admin-cta{ display:grid; place-items:center; }
+    .btn{
+      --h: 48px;
+      display:inline-flex; align-items:center; justify-content:center;
+      min-width: 220px; height: var(--h); padding: 0 18px;
+      font-weight: 800; letter-spacing:.2px; color: #0b1020;
+      border-radius: 14px; border: 1px solid rgba(255,255,255,0.14);
+      background: linear-gradient(135deg, #a7f3d0, #93c5fd);
+      box-shadow: 0 14px 40px rgba(0,0,0,.35);
+      text-decoration:none;
+      transition: transform .2s var(--ease), box-shadow .2s var(--ease), filter .2s var(--ease);
+    }
+    .btn:hover{ transform: translateY(-2px); box-shadow: 0 20px 66px rgba(0,0,0,.45); filter: saturate(1.05); }
+    .btn:active{ transform: translateY(0); }
+    .btn:focus-visible{ outline: none; box-shadow: var(--ring); }
+
+    /* Focus ring for tiles */
+    .tile:focus-visible .tile__inner{ box-shadow: var(--ring), var(--shadow); outline: none; }
+
+    /* Responsive: 3 -> 2 -> 1 */
+    @media (max-width: 900px){ .tiles{ grid-template-columns: repeat(2, minmax(240px,1fr)); } }
+    @media (max-width: 600px){ .tiles{ grid-template-columns: 1fr; } .tile{ max-width: 380px; } }
+
+    /* Reduced motion */
+    @media (prefers-reduced-motion: reduce){
+      *{ animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Background blobs -->
+  <div aria-hidden="true" class="blob blob--a"></div>
+  <div aria-hidden="true" class="blob blob--b"></div>
+  <div aria-hidden="true" class="blob blob--c"></div>
+
+  <!-- Top-left brand/logo -->
+  <div class="brand-pill" aria-label="Attendance System">
+    <span class="brand-pill__mark">AS</span>
+    <span class="brand-pill__txt">
+      <strong>Attendance System</strong>
+      <small>Fast • Simple • Secure</small>
+    </span>
+  </div>
+
+  <!-- Centered content (auto-fit) -->
+  <section class="hub" aria-hidden="false">
+    <div class="hub__inner" id="hubInner" aria-label="Main choices">
+      <div class="tiles" role="list">
+        <!-- Main Gate -->
+        <a class="tile" href="/gate" role="listitem" aria-label="Open Main Gate entrance camera">
+          <div class="tile__inner">
+            <span class="tile__icon" aria-hidden="true">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#eaf0ff" stroke-width="1.8">
+                <rect x="2.5" y="8" width="14" height="8" rx="2" opacity=".85"></rect>
+                <circle cx="9.5" cy="12" r="2.4"></circle>
+                <path d="M16.5 10l4-2v8l-4-2" opacity=".85"></path>
+              </svg>
+            </span>
+            <div class="tile__title">Main Gate</div>
+            <div class="tile__sub">Entrance Camera (Everyone)</div>
+          </div>
+        </a>
+
+        <!-- Classroom -->
+        <a class="tile" href="/classroom" role="listitem" aria-label="Open Classroom camera for students">
+          <div class="tile__inner">
+            <span class="tile__icon" aria-hidden="true">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#eaf0ff" stroke-width="1.8">
+                <path d="M3 8l9-5 9 5-9 5-9-5z"></path>
+                <path d="M21 8v6"></path>
+                <path d="M3 8v6"></path>
+                <path d="M7 19c3-2 7-2 10 0" opacity=".85"></path>
+                <circle cx="12" cy="13" r="1.6" opacity=".85"></circle>
+              </svg>
+            </span>
+            <div class="tile__title">Classroom</div>
+            <div class="tile__sub">Camera — Students Only</div>
+          </div>
+        </a>
+
+        <!-- Staff -->
+        <a class="tile" href="/staff" role="listitem" aria-label="Open Staff camera">
+          <div class="tile__inner">
+            <span class="tile__icon" aria-hidden="true">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#eaf0ff" stroke-width="1.8">
+                <rect x="5" y="4" width="14" height="16" rx="2"></rect>
+                <path d="M9 8h6M9 12h6"></path>
+                <circle cx="12" cy="16" r="2.2"></circle>
+                <path d="M10 4V2h4v2" opacity=".85"></path>
+              </svg>
+            </span>
+            <div class="tile__title">Staff</div>
+            <div class="tile__sub">Camera — Staff Only</div>
+          </div>
+        </a>
+      </div>
+
+      <!-- Admin below tiles -->
+      <div class="admin-cta">
+        <a class="btn" href="/admin" aria-label="Open Admin">Admin</a>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    // Pro tilt + ripple (same as before)
+    (function(){
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const finePointer = window.matchMedia('(pointer: fine)').matches;
+      const tiles = document.querySelectorAll('.tile');
+
+      tiles.forEach(tile => {
+        const inner = tile.querySelector('.tile__inner');
+
+        // Tilt
+        if (finePointer && !reduceMotion) {
+          const maxRX = 12, maxRY = 14;
+          let raf = null;
+          function onMove(e){
+            const rect = inner.getBoundingClientRect();
+            const x = (e.clientX - rect.left) / rect.width;
+            const y = (e.clientY - rect.top) / rect.height;
+            const rx = (0.5 - y) * (maxRX * 2);
+            const ry = (x - 0.5) * (maxRY * 2);
+            if (!raf){
+              raf = requestAnimationFrame(() => {
+                inner.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) translateZ(12px)`;
+                raf = null;
+              });
+            }
+          }
+          function onLeave(){ inner.style.transform = 'rotateX(0) rotateY(0) translateZ(0)'; }
+          tile.addEventListener('mousemove', onMove);
+          tile.addEventListener('mouseleave', onLeave);
+          tile.addEventListener('focusout', onLeave);
+        }
+
+        // Ripple on press
+        tile.addEventListener('pointerdown', (e) => {
+          const rect = tile.getBoundingClientRect();
+          const size = Math.max(rect.width, rect.height) * 1.2;
+          const ripple = document.createElement('span');
+          ripple.className = 'ripple';
+          ripple.style.width = ripple.style.height = size + 'px';
+          ripple.style.left = (e.clientX - rect.left - size/2) + 'px';
+          ripple.style.top  = (e.clientY - rect.top  - size/2) + 'px';
+          tile.appendChild(ripple);
+          ripple.addEventListener('animationend', () => ripple.remove());
+        }, {passive:true});
+      });
+    })();
+
+    // Auto-fit to viewport: scales hub content so no scrollbars appear
+    (function(){
+      const root = document.documentElement;
+      const hub = document.getElementById('hubInner');
+
+      function fit(){
+        if(!hub) return;
+        // Reset to measure natural size
+        root.style.setProperty('--hub-scale', '1');
+        // Small safe margin to avoid touching edges
+        const margin = 24;
+        const availW = Math.max(320, window.innerWidth - margin);
+        const availH = Math.max(320, window.innerHeight - margin);
+
+        // Use bounding box of hub in natural size
+        const rect = hub.getBoundingClientRect();
+        const scaleW = availW / rect.width;
+        const scaleH = availH / rect.height;
+        const scale = Math.min(1, scaleW, scaleH); // never upscale beyond 1
+
+        root.style.setProperty('--hub-scale', scale.toFixed(3));
+      }
+
+      const ro = new ResizeObserver(() => fit());
+      ro.observe(hub);
+
+      window.addEventListener('resize', fit, {passive:true});
+      window.addEventListener('orientationchange', fit, {passive:true});
+      window.addEventListener('load', () => { requestAnimationFrame(fit); });
+      document.addEventListener('DOMContentLoaded', () => { requestAnimationFrame(fit); });
+    })();
+  </script>
+</body>
+</html>

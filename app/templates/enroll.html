@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Enroll &amp; Train (Admin)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="/static/style.css">
+  <style>
+    .container{ max-width: 920px; margin: 0 auto; padding: 18px 16px; }
+    .card{ background: rgba(255,255,255,0.06); border: 1px solid var(--line); border-radius: var(--radius2); padding: 14px; }
+    .row{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+    label{ display:block; margin: 8px 0 6px; font-weight:600; }
+
+    /* 🔧 Inputs + dropdown base style (dark) */
+    input,
+    select{
+      width:100%;
+      padding:10px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(0,0,0,0.25);
+      color: #fff;
+    }
+
+    /* 🔧 Role dropdown ko force dark theme + white text */
+    #person_type{
+      background: rgba(5,8,21,0.9);   /* thoda ghera dark */
+      color: #fff;
+    }
+
+    /* 🔧 Dropdown ke andar options ka background + text color
+       (jitne browsers allow karte hain, wahan ye apply ho jayega) */
+    #person_type option{
+      background: #050815;
+      color: #fff;
+    }
+
+    .video{ width:100%; max-height: 380px; background:#000; border-radius: 14px; border: 1px solid rgba(255,255,255,0.18); }
+    .hidden{ display:none; }
+    .status{ margin: 8px 0 10px; color: var(--muted); }
+    /* tiny toast */
+    .toast{ position: fixed; right: 16px; top: 16px; z-index: 2000; display:none; }
+    .toast[aria-hidden="false"]{ display:block; }
+    .toast__card{ background: rgba(12,14,22,0.95); color:#eaf0ff; padding:12px 14px; border:1px solid rgba(255,255,255,0.18); border-radius:14px; box-shadow: 0 10px 40px rgba(0,0,0,0.45); }
+    .toast__title{ font-weight:700; margin:0 0 4px; }
+    .toast__sub{ font-size:13px; color: var(--muted); }
+  </style>
+</head>
+<body class="admin">
+  <header class="site-header site-header--solid">
+    <div class="site-header__inner">
+      <a class="brand" href="/admin">
+        <span class="brand__mark">AS</span>
+        <span class="brand__text">
+          <strong>Enroll &amp; Train</strong>
+          <small>Admin Only</small>
+        </span>
+      </a>
+
+      <nav class="nav">
+        <a class="nav__link" href="/admin">Admin</a>
+        <a class="nav__link" href="/admin/people">People</a>
+        <a class="nav__link" href="/admin/gate-logs">Main Gate Log</a>
+        <a class="nav__link" href="/admin/student-logs">Student Log</a>
+        <a class="nav__link" href="/admin/staff-logs">Staff Log</a>
+        <a class="nav__link" href="/">Landing</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <h2>Enroll a Person</h2>
+    <p class="muted">Provide ID, name, and role, then capture multiple face samples before training.</p>
+
+    <div class="card">
+      <label>Person ID</label>
+      <input id="person_id" placeholder="e.g., 70164429" required />
+
+      <label>Name</label>
+      <input id="name" placeholder="e.g., Abdullah" required />
+
+      <label>Role</label>
+      <select id="person_type">
+        <option value="student">Student</option>
+        <option value="staff">Staff (Teacher / Admin / Other)</option>
+      </select>
+
+      <p class="muted">
+        Hint: The record is created automatically on the first valid sample. No overwrite: same ID must keep the same name and role.
+      </p>
+    </div>
+
+    <div class="card" style="margin-top:12px;">
+      <div class="row" style="justify-content: space-between; align-items: baseline;">
+        <h3 style="margin:0;">Face Samples (Camera)</h3>
+        <div id="status" class="status">Status: Ready</div>
+      </div>
+
+      <video id="video" autoplay playsinline muted class="video"></video>
+      <canvas id="canvas" class="hidden"></canvas>
+
+      <div class="row" style="margin-top:10px;">
+        <button class="btn" id="startBtn" type="button">Start Camera</button>
+        <button class="btn" id="capBtn" type="button">Capture Sample</button>
+        <button class="btn" id="trainBtn" type="button">Train Model</button>
+      </div>
+
+      <p class="muted" id="info" style="margin-top:8px;"></p>
+      <p class="muted">Tip: Capture 10–20 samples (different angles/lighting) for better accuracy.</p>
+    </div>
+
+    <div class="row" style="margin-top:14px;">
+      <a class="btn" href="/admin">Back to Admin</a>
+      <a class="btn" href="/admin/people">View People</a>
+    </div>
+  </main>
+
+  <footer class="site-footer site-footer--compact">
+    <div class="site-footer__inner">
+      <div class="muted">Admin-only area. Train after capturing enough samples.</div>
+      <div class="footer-links">
+        <a href="/admin">Admin</a>
+        <a href="/admin/people">People</a>
+        <a href="/admin/gate-logs">Main Gate Log</a>
+        <a href="/admin/student-logs">Student Log</a>
+        <a href="/admin/staff-logs">Staff Log</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- small toast -->
+  <div id="toast" class="toast" aria-hidden="true">
+    <div class="toast__card">
+      <div class="toast__title" id="toastTitle">Success</div>
+      <div class="toast__sub" id="toastSub"></div>
+    </div>
+  </div>
+
+<script>
+  const statusEl = document.getElementById("status");
+  const infoEl   = document.getElementById("info");
+  const video    = document.getElementById("video");
+  const canvas   = document.getElementById("canvas");
+  const startBtn = document.getElementById("startBtn");
+  const capBtn   = document.getElementById("capBtn");
+  const trainBtn = document.getElementById("trainBtn");
+
+  const toast    = document.getElementById("toast");
+  const toastTitle = document.getElementById("toastTitle");
+  const toastSub   = document.getElementById("toastSub");
+
+  let stream = null;
+  let lastCreatedPerson = false; // tracks if last enroll actually created a new person
+
+  function setStatus(t){ statusEl.textContent = "Status: " + t; }
+  function showToast(title, sub){
+    toastTitle.textContent = title || "Success";
+    toastSub.textContent = sub || "";
+    toast.setAttribute("aria-hidden","false");
+    setTimeout(()=> toast.setAttribute("aria-hidden","true"), 1800);
+  }
+
+  async function startCamera(){
+    try{
+      stream = await navigator.mediaDevices.getUserMedia({video:true, audio:false});
+      video.srcObject = stream;
+      setStatus("Camera started");
+    } catch(e){
+      setStatus("Camera error: " + e.message);
+    }
+  }
+
+  function frameBlob(cb){
+    if(video.videoWidth === 0) return cb(null);
+    const w = 640;
+    const h = Math.round((video.videoHeight / video.videoWidth) * w);
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(video, 0, 0, w, h);
+    canvas.toBlob(cb, "image/jpeg", 0.8);
+  }
+
+  async function captureSample(){
+    const person_id   = (document.getElementById("person_id").value || "").trim();
+    const name        = (document.getElementById("name").value || "").trim();
+    const person_type = (document.getElementById("person_type").value || "student").trim();
+
+    if(!person_id || !name){
+      setStatus("Enter Person ID and Name first");
+      return;
+    }
+    if(!stream){
+      setStatus("Start the camera first");
+      return;
+    }
+
+    setStatus("Capturing...");
+    frameBlob(async (blob) => {
+      if(!blob){ setStatus("No frame"); return; }
+
+      try{
+        const fd = new FormData();
+        fd.append("person_id", person_id);
+        fd.append("name", name);
+        fd.append("person_type", person_type);
+        fd.append("image", blob, "face.jpg");
+
+        const res = await fetch("/api/enroll_face", {method:"POST", body:fd});
+        const json = await res.json();
+
+        if(json.ok){
+          setStatus("Saved sample: " + json.saved);
+          const t = (json.person_type || person_type);
+          infoEl.textContent = `Samples for ${person_id} (${t}): ${json.count}`;
+          lastCreatedPerson = !!json.created_person;
+          showToast("Sample saved", `ID ${person_id} • ${t} • Total ${json.count}`);
+        } else {
+          setStatus("Error: " + (json.error || "unknown"));
+        }
+      } catch(e){
+        setStatus("Network error: " + e.message);
+      }
+    });
+  }
+
+  async function trainModel(){
+    setStatus("Training...");
+    try{
+      const res = await fetch("/api/train", {method:"POST"});
+      const json = await res.json();
+      if(json.ok){
+        setStatus("Model trained");
+        infoEl.textContent = `people=${json.people}, samples_used=${json.samples_used}`;
+        const extra = lastCreatedPerson ? " and person saved successfully" : "";
+        showToast("Model trained successfully", `Used ${json.samples_used} samples${extra}.`);
+        lastCreatedPerson = false; // reset
+      } else {
+        setStatus("Train error: " + (json.error || "unknown"));
+      }
+    } catch(e){
+      setStatus("Network error: " + e.message);
+    }
+  }
+
+  startBtn.addEventListener("click", startCamera);
+  capBtn.addEventListener("click", captureSample);
+  trainBtn.addEventListener("click", trainModel);
+</script>
+</body>
+</html>

@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin — Attendance</title>
+  <style>
+    :root{ --bg:#080b14; --text:#eaf0ff; --muted:rgba(234,240,255,0.80);
+      --primary:#6d5efc; --teal:#2dd4bf; --violet:#8b5cf6;
+      --radius:22px; --ease:cubic-bezier(.2,.8,.2,1);
+      --shadow:0 18px 70px rgba(0,0,0,0.35); --ring:0 0 0 3px rgba(99,102,241,.35);
+      --hub-scale:1; }
+    *{box-sizing:border-box}
+    html,body{height:100%; overflow:hidden;}
+    body{
+      margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans";
+      color:var(--text);
+      background:
+        radial-gradient(1200px 800px at 10% -10%, rgba(109,94,252,0.10), transparent 55%),
+        radial-gradient(1000px 700px at 90% 0%, rgba(45,212,191,0.08), transparent 60%),
+        var(--bg);
+    }
+
+    /* Brand pill only (no navbar) */
+    .brand-pill{
+      position: fixed; top: 16px; left: 16px; z-index: 5; display:flex; gap:12px; align-items:center; padding: 12px 14px;
+      border-radius: 999px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.06);
+      box-shadow: 0 14px 44px rgba(0,0,0,0.35); text-decoration: none; color: inherit;
+    }
+    .brand-pill__mark{ width: 42px; height: 42px; border-radius: 14px; display:grid; place-items:center; font-weight:900; font-size:14px;
+      background: linear-gradient(135deg, var(--primary), var(--violet) 55%, var(--teal)); box-shadow: 0 10px 28px rgba(109,94,252,0.28); color:#0b1020;}
+    .brand-pill__txt strong{ font-weight:800; font-size: 17px; line-height: 1; }
+    .brand-pill__txt small{ display:block; color: var(--muted); margin-top:3px; font-size: 13.5px; }
+
+    .blob{ position:absolute; width: 560px; height: 560px; border-radius: 999px; filter: blur(34px); opacity:.55; animation: float 10s ease-in-out infinite; z-index: 1; pointer-events:none; }
+    .blob--a{ left:-140px; top:-160px; background: rgba(109,94,252,0.55); animation-duration: 11s; }
+    .blob--b{ right:-160px; top:-120px; background: rgba(45,212,191,0.45); animation-duration: 13s; }
+    .blob--c{ left: 18%; bottom:-240px; background: rgba(139,92,246,0.35); animation-duration: 12s; }
+    @keyframes float{ 0%,100%{ transform: translate(0,0) scale(1);} 50%{ transform: translate(18px,-14px) scale(1.05);} }
+
+    .hub{ position:absolute; inset:0; z-index:2; display:grid; place-items:center; pointer-events:none; }
+    .hub__inner{ pointer-events:auto; width:min(860px, 94vw); transform-origin:center center; transform: scale(var(--hub-scale)); will-change: transform; opacity:0; animation: pageIn .6s var(--ease) .04s forwards; }
+    @keyframes pageIn{ from{ opacity:0; transform: translateY(18px) scale(var(--hub-scale)); filter:saturate(.9) } to{ opacity:1; transform: translateY(0) scale(var(--hub-scale)); filter:saturate(1) } }
+    html.leaving .hub__inner{ transition: opacity .22s var(--ease), transform .22s var(--ease); opacity:0; transform: translateY(8px) scale(calc(var(--hub-scale) * .995)); }
+
+    .card{ position:relative; border-radius: var(--radius); padding: 26px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); box-shadow: var(--shadow); overflow:hidden; isolation:isolate; }
+    .card::before{
+      content:""; position:absolute; inset:0; padding:1px; border-radius:inherit;
+      background: linear-gradient(120deg, rgba(255,255,255,.15), var(--primary), var(--teal), var(--violet), rgba(255,255,255,.15));
+      background-size:200% 100%; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+      opacity:.5; animation: borderShift 3s linear infinite; pointer-events:none;
+    }
+    @keyframes borderShift{ to{ background-position:200% 0; } }
+
+    .title{ font-size: 26px; font-weight: 900; letter-spacing:.2px; margin:0 0 2px 0; }
+    .sub{ color: var(--muted); font-size: 14px; margin:0 0 12px 0; }
+
+    /* Tiles */
+    .tiles{ display:grid; gap:14px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); margin-top:10px; }
+    .tile{
+      display:block; text-decoration:none; color:inherit; padding:16px; border-radius:16px;
+      background: rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); box-shadow: var(--shadow);
+      transition: transform .18s var(--ease), background .2s var(--ease), border-color .2s var(--ease), filter .2s var(--ease);
+    }
+    .tile:hover{ transform: translateY(-2px); background:rgba(255,255,255,.08); border-color:rgba(255,255,255,.18); filter:saturate(1.04) }
+    .tile__title{ font-weight:900; font-size:18px; display:flex; align-items:center; gap:8px; }
+    .tile__sub{ color:var(--muted); margin-top:4px; font-size: 13.5px; }
+    .ico{ width:18px; height:18px; opacity:.9; }
+
+    .fit-hint{ position:absolute; right:10px; bottom:10px; z-index:3; font-size:11px; color: rgba(234,240,255,.6); backdrop-filter: blur(6px);
+      background: rgba(0,0,0,.25); border: 1px solid rgba(255,255,255,.12); padding:6px 8px; border-radius:10px; opacity:0; transform: translateY(6px); transition: .25s var(--ease); }
+    .fit-hint.show{ opacity:1; transform: translateY(0); }
+    @media (max-width: 680px){ .tiles{ grid-template-columns: 1fr; } }
+
+    /* New: settings block */
+    .settings-card{
+      margin-top: 20px;
+      padding: 18px 16px;
+      border-radius: 18px;
+      background: rgba(5,10,25,0.65);
+      border: 1px solid rgba(255,255,255,0.18);
+    }
+    .settings-title{
+      font-size: 18px;
+      font-weight: 800;
+      margin: 0 0 6px 0;
+      display:flex;
+      align-items:center;
+      gap:8px;
+    }
+    .settings-desc{
+      margin:0 0 10px 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .settings-options{
+      display:flex;
+      flex-wrap:wrap;
+      gap:10px 18px;
+      margin-bottom:10px;
+    }
+    .settings-options label{
+      font-size: 13px;
+      display:flex;
+      align-items:center;
+      gap:6px;
+      cursor:pointer;
+    }
+    .settings-options input[type="radio"]{
+      accent-color: #8b5cf6;
+      cursor:pointer;
+    }
+    .settings-meta{
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .settings-current{
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+    .settings-current strong{
+      font-weight: 800;
+    }
+    .settings-card button{
+      border:none;
+      border-radius:999px;
+      padding:7px 16px;
+      font-size: 13px;
+      font-weight:600;
+      background: linear-gradient(135deg, var(--primary), var(--violet));
+      color:#f9f9ff;
+      cursor:pointer;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.55);
+      transition: transform .15s var(--ease), box-shadow .15s var(--ease), filter .15s var(--ease);
+    }
+    .settings-card button:hover{
+      transform: translateY(-1px);
+      box-shadow: 0 12px 30px rgba(0,0,0,0.65);
+      filter:saturate(1.08);
+    }
+  </style>
+</head>
+<body>
+  <!-- Brand pill only -->
+  <a class="brand-pill" href="{{ url_for('home') }}" data-nav="true" aria-label="Attendance System">
+    <span class="brand-pill__mark">AS</span>
+    <span class="brand-pill__txt">
+      <strong>Attendance System</strong>
+      <small>Fast • Simple • Secure</small>
+    </span>
+  </a>
+
+  <div aria-hidden="true" class="blob blob--a"></div>
+  <div aria-hidden="true" class="blob blob--b"></div>
+  <div aria-hidden="true" class="blob blob--c"></div>
+
+  <main class="hub">
+    <div class="hub__inner" id="hub">
+      <section class="card" aria-label="Admin Tiles">
+        <h1 class="title">Admin</h1>
+        <p class="sub">Controls and logs (Admin only)</p>
+
+        <div class="tiles" role="list" aria-label="Admin Tiles">
+          <!-- Enroll & Capture -->
+          <a class="tile" href="{{ url_for('enroll') }}" role="listitem" aria-label="Enroll and Capture" data-nav="true">
+            <div class="tile__title">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#eaf0ff" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+              Enroll &amp; Capture
+            </div>
+            <div class="tile__sub">Add faces and samples (locked)</div>
+          </a>
+
+          <!-- Combined Recent Logs -->
+          <a class="tile" href="{{ url_for('logs') }}" role="listitem" aria-label="Open Recent Logs" data-nav="true">
+            <div class="tile__title">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#eaf0ff" stroke-width="2">
+                <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>
+              </svg>
+              Recent Logs
+            </div>
+            <div class="tile__sub">Latest events from all locations</div>
+          </a>
+
+          <!-- Gate logs -->
+          <a class="tile" href="{{ url_for('admin_gate_logs') }}" role="listitem" aria-label="Open Gate Logs" data-nav="true">
+            <div class="tile__title">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#eaf0ff" stroke-width="2">
+                <path d="M3 3v18M21 3v18M3 12h18"/>
+              </svg>
+              Gate Logs
+            </div>
+            <div class="tile__sub">Gate passings (with snapshots)</div>
+          </a>
+
+          <!-- Student logs -->
+          <a class="tile" href="{{ url_for('admin_student_logs') }}" role="listitem" aria-label="Open Student Logs" data-nav="true">
+            <div class="tile__title">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#eaf0ff" stroke-width="2">
+                <path d="M3 8l9-5 9 5-9 5-9-5z"/>
+              </svg>
+              Student Logs
+            </div>
+            <div class="tile__sub">Classroom IN/OUT (students)</div>
+          </a>
+
+          <!-- Staff logs -->
+          <a class="tile" href="{{ url_for('admin_staff_logs') }}" role="listitem" aria-label="Open Staff Logs" data-nav="true">
+            <div class="tile__title">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#eaf0ff" stroke-width="2">
+                <rect x="5" y="3" width="14" height="18" rx="2"/>
+                <circle cx="12" cy="15" r="2"/>
+              </svg>
+              Staff Logs
+            </div>
+            <div class="tile__sub">Staff kiosk IN/OUT</div>
+          </a>
+
+          <!-- Back to Landing -->
+          <a class="tile" href="{{ url_for('home') }}" role="listitem" aria-label="Back to Landing Page" data-nav="true">
+            <div class="tile__title">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#eaf0ff" stroke-width="2">
+                <path d="M15 18l-6-6 6-6"/>
+              </svg>
+              Back to Landing Page
+            </div>
+            <div class="tile__sub">Return to Home</div>
+          </a>
+
+          <!-- 🆕 Enrolled People (All People list) -->
+          <a class="tile" href="{{ url_for('admin_people') }}" role="listitem" aria-label="View all enrolled people" data-nav="true">
+            <div class="tile__title">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#eaf0ff" stroke-width="2">
+                <path d="M12 12a3 3 0 1 0-3-3 3 3 0 0 0 3 3z"/>
+                <path d="M4 20a6 6 0 0 1 8-5.29A6 6 0 0 1 20 20"/>
+              </svg>
+              Enrolled People
+            </div>
+            <div class="tile__sub">View all people who are enrolled in the system</div>
+          </a>
+        </div>
+
+        <!-- 🔧 Face Recognition Strictness Settings -->
+        <div class="settings-card" aria-label="Face recognition strictness settings">
+          <h2 class="settings-title">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#eaf0ff" stroke-width="2">
+              <circle cx="12" cy="12" r="9"/>
+              <path d="M9 12h6M12 9v6"/>
+            </svg>
+            Face Recognition Strictness
+          </h2>
+          <p class="settings-desc">
+            Control how strict the system is when matching faces. Lower strictness accepts more faces (convenient but slightly less secure),
+            higher strictness is safer but may reject some valid faces if lighting or angle is bad.
+          </p>
+
+          <form method="post" action="{{ url_for('admin_update_threshold') }}">
+            <div class="settings-options">
+              <label>
+                <input type="radio" name="level" value="low"
+                       {% if threshold_level == 'low' %}checked{% endif %}>
+                <span>Low — more tolerant (easier to recognize, but more chance of wrong person)</span>
+              </label>
+
+              <label>
+                <input type="radio" name="level" value="medium"
+                       {% if threshold_level == 'medium' %}checked{% endif %}>
+                <span>Medium — balanced (recommended)</span>
+              </label>
+
+              <label>
+                <input type="radio" name="level" value="high"
+                       {% if threshold_level == 'high' %}checked{% endif %}>
+                <span>High — strict (more secure, may reject some valid scans)</span>
+              </label>
+            </div>
+
+            <p class="settings-current">
+              Current level:
+              <strong>
+                {% if threshold_level == 'low' %}Low{% elif threshold_level == 'high' %}High{% else %}Medium{% endif %}
+              </strong>
+              &nbsp;• Numeric threshold:
+              <strong>{{ "%.1f"|format(threshold_value or 0) }}</strong>
+            </p>
+            <p class="settings-meta">
+              Note: In LBPH, a <em>lower</em> distance value means a closer face match. The threshold here is the maximum allowed distance —
+              if the distance is bigger than this value, the face is treated as "Unknown".
+            </p>
+
+            <button type="submit">Save strictness</button>
+          </form>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div id="fitHint" class="fit-hint">Auto-fit enabled</div>
+
+  <script>
+    // Smooth leave → navigate
+    (function(){
+      document.querySelectorAll('a[data-nav]').forEach(a=>{
+        a.addEventListener('click', (e)=>{
+          const href=a.getAttribute('href'); if(!href||href.startsWith('#')) return;
+          e.preventDefault(); document.documentElement.classList.add('leaving');
+          setTimeout(()=>{ window.location.href = href; }, 220);
+        });
+      });
+    })();
+
+    // Auto-fit scaling (same as classroom page)
+    (function(){
+      const root=document.documentElement, hub=document.getElementById('hub'), hint=document.getElementById('fitHint');
+      function fit(){
+        root.style.setProperty('--hub-scale','1');
+        const m=28, w=Math.max(320, innerWidth-m), h=Math.max(320, innerHeight-m), r=hub.getBoundingClientRect();
+        const s=Math.min(1, w/r.width, h/r.height); root.style.setProperty('--hub-scale', s.toFixed(3));
+        if(s<0.999) hint.classList.add('show'); else hint.classList.remove('show');
+      }
+      new ResizeObserver(fit).observe(hub);
+      addEventListener('resize',fit,{passive:true}); addEventListener('orientationchange',fit,{passive:true});
+      addEventListener('load', ()=>requestAnimationFrame(fit)); document.addEventListener('DOMContentLoaded', ()=>requestAnimationFrame(fit));
+    })();
+  </script>
+</body>
+</html>

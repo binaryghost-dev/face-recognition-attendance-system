@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Kiosk — Attendance</title>
+
+  <style>
+    :root{
+      --bg:#080b14; --text:#eaf0ff; --muted:rgba(234,240,255,0.80);
+      --primary:#6d5efc; --teal:#2dd4bf; --violet:#8b5cf6;
+      --radius:22px; --ease:cubic-bezier(.2,.8,.2,1);
+      --shadow:0 18px 70px rgba(0,0,0,0.35);
+      --hub-scale:1;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%; overflow:hidden;}
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      color:var(--text);
+      background:
+        radial-gradient(1200px 800px at 10% -10%, rgba(109,94,252,0.10), transparent 55%),
+        radial-gradient(1000px 700px at 90% 0%, rgba(45,212,191,0.08), transparent 60%),
+        var(--bg);
+    }
+
+    /* Brand pill */
+    .brand-pill{
+      position: fixed; top:16px; left:16px; z-index:5;
+      display:flex; gap:12px; align-items:center;
+      padding:12px 14px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      box-shadow:0 14px 44px rgba(0,0,0,.35);
+      text-decoration:none; color:inherit;
+    }
+    .brand-pill__mark{
+      width:42px; height:42px; border-radius:14px;
+      display:grid; place-items:center;
+      font-weight:900;
+      background:linear-gradient(135deg,var(--primary),var(--violet),var(--teal));
+      color:#0b1020;
+    }
+    .brand-pill__txt strong{font-size:17px}
+    .brand-pill__txt small{display:block;color:var(--muted);font-size:13px}
+
+    .hub{position:absolute; inset:0; display:grid; place-items:center;}
+    .kiosk{
+      width:min(920px,94vw);
+      padding:22px;
+      border-radius:var(--radius);
+      background:rgba(255,255,255,.05);
+      border:1px solid rgba(255,255,255,.12);
+      box-shadow:var(--shadow);
+    }
+    .kiosk__title{font-size:26px;font-weight:900}
+    .kiosk__sub{color:var(--muted);margin-top:4px}
+
+    .grid{display:grid;grid-template-columns:1.1fr .9fr;gap:16px;margin-top:16px}
+    .panel{
+      padding:14px;border-radius:16px;
+      background:rgba(255,255,255,.05);
+      border:1px solid rgba(255,255,255,.1)
+    }
+    .panel h3{margin:0 0 8px;font-size:14px;color:#c7d2fe}
+
+    .video-wrap{
+      position:relative;
+      aspect-ratio:4/3;
+      background:#000;
+      border-radius:14px;
+      overflow:hidden;
+      border:1px solid rgba(255,255,255,.1);
+    }
+    video{width:100%;height:100%;object-fit:cover;background:#000}
+
+    .controls{display:flex;gap:10px;margin-top:12px}
+    .btn{
+      height:46px;min-width:160px;
+      border-radius:14px;
+      border:1px solid rgba(255,255,255,.14);
+      font-weight:900;
+      cursor:pointer;
+      color:#0b1020;
+      background:linear-gradient(135deg,#a7f3d0,#93c5fd);
+      box-shadow:0 12px 32px rgba(0,0,0,.35);
+    }
+    .btn:disabled{opacity:.6;cursor:not-allowed}
+
+    .badge{
+      display:inline-block;
+      padding:8px 12px;
+      border-radius:999px;
+      font-weight:800;
+      background:rgba(255,255,255,.06);
+      border:1px solid rgba(255,255,255,.14)
+    }
+    .badge--ok{background:rgba(16,185,129,.18)}
+    .badge--warn{background:rgba(245,158,11,.18)}
+    .badge--err{background:rgba(239,68,68,.20)}
+
+    .kv{font-size:24px;font-weight:900}
+    .muted{color:var(--muted)}
+
+    @media(max-width:760px){
+      .grid{grid-template-columns:1fr}
+    }
+  </style>
+</head>
+
+<body>
+
+{% set _mode = (mode or 'gate')|lower %}
+{% set back_href = request.url_for('gate') %}
+{% if _mode == 'classroom' %}
+  {% set back_href = request.url_for('classroom') %}
+{% elif _mode == 'staff' %}
+  {% set back_href = request.url_for('staff') %}
+{% endif %}
+
+<!-- Brand pill -->
+<a class="brand-pill" href="{{ back_href }}" data-nav="true">
+  <span class="brand-pill__mark">AS</span>
+  <span class="brand-pill__txt">
+    <strong>Attendance System</strong>
+    <small>Fast • Simple • Secure</small>
+  </span>
+</a>
+
+<main class="hub">
+  <section class="kiosk">
+
+    <div>
+      <div class="kiosk__title">
+        {% if _mode == 'gate' %}Gate Kiosk
+        {% elif _mode == 'classroom' %}Classroom Kiosk
+        {% elif _mode == 'staff' %}Staff Kiosk
+        {% else %}Kiosk{% endif %}
+      </div>
+      <div class="kiosk__sub">Live camera + face recognition</div>
+    </div>
+
+    <div class="grid">
+      <div class="panel">
+        <h3>Camera</h3>
+        <div class="video-wrap">
+          <video id="video" muted playsinline></video>
+        </div>
+        <div class="controls">
+          <button class="btn" id="btnStart">Start Camera</button>
+          <button class="btn" id="btnStop" disabled>Stop Camera</button>
+        </div>
+        <canvas id="canvas" width="640" height="480" hidden></canvas>
+      </div>
+
+      <div class="panel">
+        <h3>Last Result</h3>
+        <div class="badge" id="resBadge">Idle</div>
+        <div class="kv" id="resName">—</div>
+        <div class="muted" id="resInfo">No data yet</div>
+      </div>
+    </div>
+
+  </section>
+</main>
+
+<script>
+const MODE = "{{ _mode }}";
+
+const video = document.getElementById('video');
+const canvas = document.getElementById('canvas');
+const btnStart = document.getElementById('btnStart');
+const btnStop  = document.getElementById('btnStop');
+const resBadge = document.getElementById('resBadge');
+const resName  = document.getElementById('resName');
+const resInfo  = document.getElementById('resInfo');
+
+let stream=null, timer=null;
+const INTERVAL_MS = 1200;
+
+function setBadge(text, kind){
+  resBadge.textContent = text;
+  resBadge.className = 'badge' + (kind ? ' badge--' + kind : '');
+}
+
+async function startCamera(){
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user', width: {ideal:1280}, height:{ideal:720} },
+      audio:false
+    });
+    video.srcObject = stream;
+    await video.play();
+    btnStart.disabled = true;
+    btnStop.disabled = false;
+    if (timer) clearInterval(timer);
+    timer = setInterval(captureAndSend, INTERVAL_MS);
+    setBadge('Detecting…','warn');
+    resName.textContent = '—';
+    resInfo.textContent = 'Looking for a face…';
+  }catch(err){
+    setBadge('Camera Error','err');
+    resInfo.textContent = String(err);
+  }
+}
+
+function stopCamera(){
+  if (timer){ clearInterval(timer); timer=null; }
+  if (stream){
+    stream.getTracks().forEach(t=>t.stop());
+    stream = null;
+  }
+  video.srcObject = null;
+  btnStart.disabled = false;
+  btnStop.disabled = true;
+  setBadge('Idle','');
+  resInfo.textContent = 'Camera stopped';
+}
+
+btnStart.onclick = startCamera;
+btnStop.onclick  = stopCamera;
+window.addEventListener('beforeunload', stopCamera);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopCamera();
+});
+
+async function captureAndSend(){
+  if(!video.videoWidth || !video.videoHeight) return;
+
+  // draw current frame to 640x480 canvas (keeps bandwidth reasonable)
+  const W = 640, H = Math.round(W * (video.videoHeight / video.videoWidth));
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(video, 0, 0, W, H);
+
+  const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.9));
+  if(!blob) return;
+
+  const fd = new FormData();
+  fd.append('image', blob, 'frame.jpg');
+  fd.append('mode', MODE);
+  fd.append('auto_punch', '1');     // server will log if allowed
+  fd.append('direction', '');       // empty → auto toggle (classroom/staff)
+
+  try{
+    const r = await fetch('/api/recognize', { method:'POST', body: fd });
+    const j = await r.json();
+
+    if (!j.ok){
+      setBadge('Not Ready','err');
+      resName.textContent = '—';
+      resInfo.textContent = j.error || 'Model not trained yet';
+      return;
+    }
+
+    if (!j.recognized){
+      // handle specific reasons
+      const reason = j.reason || '';
+      if (reason === 'no face'){
+        setBadge('No face','warn');
+        resName.textContent = '—';
+        resInfo.textContent = 'Adjust camera position or lighting.';
+      } else if (reason === 'not_student'){
+        setBadge('Blocked','err');
+        resName.textContent = `${j.name || ''} (${j.person_id || ''})`;
+        resInfo.textContent = 'Students only kiosk.';
+      } else if (reason === 'not_staff'){
+        setBadge('Blocked','err');
+        resName.textContent = `${j.name || ''} (${j.person_id || ''})`;
+        resInfo.textContent = 'Staff only kiosk.';
+      } else {
+        setBadge('Unrecognized','warn');
+        resName.textContent = '—';
+        resInfo.textContent = typeof j.distance === 'number'
+          ? `Face found but below confidence. Distance=${j.distance.toFixed(1)}`
+          : 'Try again.';
+      }
+      return;
+    }
+
+    // recognized
+    const name = j.name || '';
+    const pid  = j.person_id || '';
+    const dist = (j.distance!=null) ? Number(j.distance).toFixed(1) : '—';
+    const dir  = j.direction || '';
+    const pass = j.passing_text || '';
+    const reason = j.reason || null;
+    const cooldown = j.cooldown_remaining_seconds || 0;
+
+    resName.textContent = `${name} (${pid})`;
+
+    if (MODE === 'gate'){
+      if (reason === 'cooldown' || cooldown > 0){
+        setBadge('COOLDOWN','warn');
+        resInfo.textContent = `${pass || 'Passing'} — try again in ${cooldown}s. Distance: ${dist}`;
+      }else{
+        setBadge(pass || 'PASS','ok');
+        resInfo.textContent = `Logged at gate • ${dir}. Distance: ${dist}`;
+      }
+    }else{
+      if (reason === 'cooldown' || cooldown > 0){
+        setBadge('COOLDOWN','warn');
+        resInfo.textContent = `Try again in ${cooldown}s • Direction: ${dir} • Distance: ${dist}`;
+      }else{
+        setBadge(`PUNCHED ${dir}`,'ok');
+        resInfo.textContent = `Logged • Distance: ${dist}`;
+      }
+    }
+
+  }catch(e){
+    setBadge('Network Error','err');
+    resInfo.textContent = String(e);
+  }
+}
+
+// Auto-start only for gate (optional)
+if(MODE === 'gate'){
+  setTimeout(()=>{ if(!btnStart.disabled) btnStart.click(); }, 400);
+}
+</script>
+
+</body>
+</html>

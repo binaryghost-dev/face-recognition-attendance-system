@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>
+    {% if page == "people" %}
+      Admin • People
+    {% elif page == "gate-logs" %}
+      Admin • Main Gate Log
+    {% elif page == "student-logs" %}
+      Admin • Student Log
+    {% elif page == "staff-logs" %}
+      Admin • Staff Log
+    {% else %}
+      Admin
+    {% endif %}
+  </title>
+  <link rel="stylesheet" href="/static/style.css">
+  <style>
+    .shell { padding: 18px 0 26px; }
+    .shell__inner{ max-width: var(--max); margin: 0 auto; padding: 0 16px; }
+    .head{ display:flex; justify-content: space-between; align-items:flex-start; gap: 12px; flex-wrap: wrap; margin: 6px 0 12px; }
+    .head h1{ margin: 0; font-size: 22px; }
+    .head p{ margin: 6px 0 0; color: var(--muted); max-width: 70ch; }
+    .toolbar{ display:flex; gap: 10px; flex-wrap: wrap; align-items:center; }
+    .pill{ display:inline-flex; align-items:center; gap: 8px; padding: 8px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05); color: var(--muted); font-size: 13px; white-space: nowrap; }
+    .pill strong{ color: var(--text); }
+    .panel{ background: rgba(255,255,255,0.06); border: 1px solid var(--line); border-radius: var(--radius2); box-shadow: var(--shadow); overflow: hidden; }
+    .panel__top{ padding: 12px 12px; border-bottom: 1px solid rgba(255,255,255,0.08); display:flex; gap: 10px; flex-wrap: wrap; align-items:center; justify-content: space-between; background: rgba(255,255,255,0.03); }
+    .panel__filters{ display:flex; gap: 10px; flex-wrap: wrap; align-items:center; flex: 1; min-width: 260px; }
+    .panel__actions{ display:flex; gap: 10px; flex-wrap: wrap; align-items:center; justify-content: flex-end; }
+    .input{ min-width: 260px; flex: 1; }
+    .table-wrap{ overflow:auto; max-height: min(62vh, 680px); }
+    table{ width:100%; border-collapse: separate; border-spacing: 0; min-width: 720px; }
+    thead th{ position: sticky; top: 0; z-index: 2; text-align:left; font-weight: 700; font-size: 13px; color: rgba(234,240,255,0.85); padding: 12px 12px; background: rgba(10, 12, 18, 0.88); border-bottom: 1px solid rgba(255,255,255,0.12); cursor: pointer; user-select:none; white-space: nowrap; }
+    thead th:first-child{ width: 64px; cursor: default; }
+    thead th[data-nosort="1"]{ cursor: default; }
+    thead th .sort{ display:inline-block; opacity: .55; margin-left: 8px; font-size: 12px; transform: translateY(-1px); }
+    tbody td{ padding: 12px 12px; border-bottom: 1px solid rgba(255,255,255,0.08); color: rgba(234,240,255,0.88); vertical-align: middle; }
+    tbody tr:nth-child(odd) td{ background: rgba(255,255,255,0.02); }
+    tbody tr:hover td{ background: rgba(255,255,255,0.05); }
+    .cell-muted{ color: rgba(234,240,255,0.65); }
+    .mono{ font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+    .nowrap{ white-space: nowrap; }
+    .snap{ display:flex; align-items:center; gap: 10px; min-width: 220px; }
+    .thumb{ width: 56px; height: 56px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.14); background: rgba(0,0,0,0.25); overflow:hidden; flex: 0 0 auto; display:grid; place-items:center; }
+    .thumb img{ width:100%; height:100%; object-fit: cover; display:block; }
+    .chip{ display:inline-flex; align-items:center; gap: 8px; padding: 6px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05); color: rgba(234,240,255,0.78); font-size: 12px; white-space: nowrap; }
+    .chip--ok{ border-color: rgba(45, 212, 191, 0.35); background: rgba(45, 212, 191, 0.10); }
+    .chip--pri{ border-color: rgba(109,94,252,0.35); background: rgba(109,94,252,0.12); }
+    .mini-actions{ display:flex; gap: 8px; flex-wrap: wrap; }
+    .icon-btn{ padding: 8px 10px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.06); cursor: pointer; color: rgba(234,240,255,0.85); transition: transform .12s ease, background .12s ease, border-color .12s ease; font-size: 12px; text-decoration:none; }
+    .icon-btn:hover{ transform: translateY(-1px); background: rgba(255,255,255,0.10); border-color: rgba(255,255,255,0.18); }
+    .panel__bottom{ padding: 10px 12px; display:flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items:center; border-top: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.02); color: var(--muted); font-size: 13px; }
+    .pager{ display:flex; align-items:center; gap: 8px; flex-wrap: wrap; }
+    .select{ width: auto; min-width: 120px; }
+    .modal{ position: fixed; inset: 0; background: rgba(0,0,0,0.62); display:none; align-items:center; justify-content:center; z-index: 1000; padding: 18px; }
+    .modal[aria-hidden="false"]{ display:flex; }
+    .modal__card{ width: min(980px, 100%); border-radius: 22px; border: 1px solid rgba(255,255,255,0.18); background: rgba(8,11,20,0.92); box-shadow: 0 30px 120px rgba(0,0,0,0.55); overflow:hidden; }
+    .modal__top{ display:flex; justify-content: space-between; align-items:center; padding: 12px 12px; border-bottom: 1px solid rgba(255,255,255,0.10); gap: 10px; }
+    .modal__title{ display:flex; gap:10px; align-items:center; color: rgba(234,240,255,0.92); min-width: 0; }
+    .modal__title .meta2{ color: var(--muted); font-size: 13px; overflow:hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 72vw; }
+    .modal__body{ padding: 12px; display:grid; grid-template-columns: 1fr; gap: 10px; }
+    .modal__img{ width:100%; border-radius: 18px; border: 1px solid rgba(255,255,255,0.14); background: rgba(0,0,0,0.25); overflow:hidden; }
+    .modal__img img{ width:100%; height: auto; display:block; }
+    @media (max-width: 760px){
+      table{ min-width: 640px; }
+      .input{ min-width: 200px; }
+    }
+
+    /* New: clickable person links */
+    .person-link{
+      color: var(--text);
+      text-decoration: none;
+      border-bottom: 1px dashed rgba(255,255,255,0.35);
+    }
+    .person-link:hover{
+      color: #a5b4fc;
+      border-bottom-color: rgba(165,180,252,0.9);
+    }
+  </style>
+</head>
+
+<body class="admin">
+  <header class="site-header site-header--solid">
+    <div class="site-header__inner">
+      <a class="brand" href="/admin">
+        <span class="brand__mark">AS</span>
+        <span class="brand__text">
+          <strong>
+            {% if page == "people" %}
+              People
+            {% elif page == "gate-logs" %}
+              Main Gate Log
+            {% elif page == "student-logs" %}
+              Student Log
+            {% elif page == "staff-logs" %}
+              Staff Log
+            {% else %}
+              Admin
+            {% endif %}
+          </strong>
+          <small>Locked Area</small>
+        </span>
+      </a>
+
+      <nav class="nav">
+        <a class="nav__link" href="/admin">Dashboard</a>
+        <a class="nav__link" href="/admin/people">People</a>
+        <a class="nav__link" href="/admin/gate-logs">Main Gate Log</a>
+        <a class="nav__link" href="/admin/student-logs">Student Log</a>
+        <a class="nav__link" href="/admin/staff-logs">Staff Log</a>
+        <a class="nav__link" href="/logs">All Logs</a>
+        <a class="nav__link" href="/gate">Main Gate Kiosk</a>
+        <a class="nav__link" href="/">Landing</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="shell__inner">
+      <div class="head">
+        <div>
+          <h1>
+            {% if page == "people" %}
+              Enrolled People
+            {% elif page == "gate-logs" %}
+              Main Gate Log (Snapshots)
+            {% elif page == "student-logs" %}
+              Student Log (Classroom)
+            {% elif page == "staff-logs" %}
+              Staff Log (Office)
+            {% else %}
+              Admin List
+            {% endif %}
+          </h1>
+          <p>
+            {% if page == "people" %}
+              List of enrolled users with roles. Use search, sorting, CSV export, and click any ID or name to open the detailed profile page.
+            {% elif page == "gate-logs" %}
+              Recent Main Gate entries with snapshots. Use search, sorting, quick preview, and CSV export.
+            {% elif page == "student-logs" %}
+              Classroom kiosk entries for students only. Use search, sorting, and CSV export.
+            {% elif page == "staff-logs" %}
+              Staff office kiosk entries for staff only. Use search, sorting, and CSV export.
+            {% else %}
+              Data list.
+            {% endif %}
+          </p>
+        </div>
+
+        <div class="toolbar">
+          <span class="pill"><strong id="statCount">0</strong> rows</span>
+          {% if page == "gate-logs" %}
+            <span class="pill"><strong id="statSnaps">0</strong> snapshots</span>
+          {% endif %}
+          <span class="pill">Updated: <strong id="statNow" class="mono"></strong></span>
+        </div>
+      </div>
+
+      <section class="panel" aria-label="Data table">
+        <div class="panel__top">
+          <div class="panel__filters">
+            <input id="q" class="input" type="search" placeholder="Search by name, ID, time, role..." autocomplete="off" />
+            <select id="pageSize" class="select" aria-label="Rows per page">
+              <option value="25">25 / page</option>
+              <option value="50" selected>50 / page</option>
+              <option value="100">100 / page</option>
+              <option value="200">200 / page</option>
+            </select>
+          </div>
+
+          <div class="panel__actions">
+            <button id="exportCsv" class="btn">Export CSV</button>
+            <a class="btn btn--ghost" href="/admin">Back</a>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table id="tbl">
+            <thead>
+              <tr>
+                <th data-nosort="1">#</th>
+
+                {% if page == "people" %}
+                  <th data-key="person_id">Person ID <span class="sort" aria-hidden="true">↕</span></th>
+                  <th data-key="name">Name <span class="sort" aria-hidden="true">↕</span></th>
+                  <th data-key="type">Role <span class="sort" aria-hidden="true">↕</span></th>
+                  <th data-key="created_at">Created <span class="sort" aria-hidden="true">↕</span></th>
+                  <th data-nosort="1">Actions</th>
+
+                {% elif page == "gate-logs" %}
+                  <th data-key="ts">Time <span class="sort" aria-hidden="true">↕</span></th>
+                  <th data-key="direction">Passing <span class="sort" aria-hidden="true">↕</span></th>
+                  <th data-key="person">Person <span class="sort" aria-hidden="true">↕</span></th>
+                  <th data-key="snapshot">Snapshot <span class="sort" aria-hidden="true">↕</span></th>
+                  <th data-key="source">Path <span class="sort" aria-hidden="true">↕</span></th>
+
+                {% elif page == "student-logs" or page == "staff-logs" %}
+                  <th data-key="ts">Time <span class="sort" aria-hidden="true">↕</span></th>
+                  <th data-key="location">Location <span class="sort" aria-hidden="true">↕</span></th>
+                  <th data-key="direction">Direction <span class="sort" aria-hidden="true">↕</span></th>
+                  <th data-key="person">Person <span class="sort" aria-hidden="true">↕</span></th>
+
+                {% else %}
+                  <th data-key="col1">Column 1 <span class="sort" aria-hidden="true">↕</span></th>
+                  <th data-key="col2">Column 2 <span class="sort" aria-hidden="true">↕</span></th>
+                {% endif %}
+              </tr>
+            </thead>
+
+            <tbody id="tbody">
+              {% if page == "people" %}
+                {% for r in rows %}
+                <tr data-row>
+                  <td class="cell-muted mono nowrap" data-raw>{{ loop.index }}</td>
+
+                  <!-- Person ID clickable → profile page -->
+                  <td class="mono" data-col="person_id">
+                    <a href="{{ url_for('admin_person_detail', person_id=r.person_id) }}" class="person-link mono">
+                      {{ r.person_id }}
+                    </a>
+                  </td>
+
+                  <!-- Name clickable → profile page -->
+                  <td data-col="name">
+                    <a href="{{ url_for('admin_person_detail', person_id=r.person_id) }}" class="person-link">
+                      {{ r.name }}
+                    </a>
+                  </td>
+
+                  <td class="cell-muted nowrap" data-col="type">
+                    {{ (r.type or "student")|capitalize }}
+                  </td>
+                  <td class="cell-muted mono nowrap" data-col="created_at" data-raw="{{ r.created_at }}">
+                    {{ r.created_at | fmt_dt }}
+                  </td>
+                  <td>
+                    <div class="mini-actions">
+                      <a class="icon-btn" href="{{ url_for('admin_person_detail', person_id=r.person_id) }}" title="View profile">
+                        Profile
+                      </a>
+                      <button class="icon-btn" data-copy="{{ r.person_id }}" title="Copy Person ID">Copy ID</button>
+                    </div>
+                  </td>
+                </tr>
+                {% endfor %}
+
+              {% elif page == "gate-logs" %}
+                {% for r in rows %}
+                <tr data-row>
+                  <td class="cell-muted mono nowrap" data-raw>{{ loop.index }}</td>
+                  <!-- ✅ TIMEZONE FIX: UTC → Pakistan Time -->
+                  <td class="mono nowrap" data-col="ts" data-raw="{{ r.ts }}">
+                    {{ r.ts | fmt_dt }}
+                  </td>
+                  <td data-col="direction">
+                    <span class="chip chip--pri" data-passing="{{ r.direction }}">{{ r.direction }}</span>
+                  </td>
+                  <td data-col="person">
+                    <div class="nowrap"><strong>{{ r.name or "" }}</strong></div>
+                    <div class="cell-muted mono">{{ r.person_id }}</div>
+                    {% if r.person_type %}
+                      <div class="cell-muted">{{ (r.person_type or "student")|capitalize }}</div>
+                    {% endif %}
+                  </td>
+                  <td data-col="snapshot">
+                    {% if r.snapshot %}
+                      <div class="snap">
+                        <a class="thumb" href="/admin/media/{{ r.snapshot }}" target="_blank" rel="noopener" aria-label="Open snapshot in new tab">
+                          {% if r.thumb_data_uri %}
+                            <img src="{{ r.thumb_data_uri }}" alt="Snapshot">
+                          {% else %}
+                            <img src="/admin/media/{{ r.snapshot }}" alt="Snapshot">
+                          {% endif %}
+                        </a>
+                        <div>
+                          <button
+                            class="icon-btn"
+                            data-preview="/admin/media/{{ r.snapshot }}"
+                            data-title="{{ (r.name or '') ~ ' (' ~ r.person_id ~ ')' }}"
+                            data-sub="{{ (r.ts | fmt_dt) ~ ' • ' ~ r.direction }}"
+                            title="Quick preview"
+                          >
+                            Preview
+                          </button>
+                          <div class="cell-muted mono" style="margin-top:6px;">{{ r.direction }}</div>
+                        </div>
+                      </div>
+                    {% else %}
+                      <span class="cell-muted">—</span>
+                    {% endif %}
+                  </td>
+                  <td class="cell-muted mono" data-col="source">{{ r.source or "" }}</td>
+                </tr>
+                {% endfor %}
+
+              {% elif page == "student-logs" or page == "staff-logs" %}
+                {% for r in rows %}
+                <tr data-row>
+                  <td class="cell-muted mono nowrap" data-raw>{{ loop.index }}</td>
+                  <!-- ✅ TIMEZONE FIX: UTC → Pakistan Time -->
+                  <td class="mono nowrap" data-col="ts" data-raw="{{ r.ts }}">
+                    {{ r.ts | fmt_dt }}
+                  </td>
+                  <td class="cell-muted nowrap" data-col="location">{{ r.location }}</td>
+                  <td data-col="direction">
+                    <span class="chip chip--pri">{{ r.direction }}</span>
+                  </td>
+                  <td data-col="person">
+                    <div class="nowrap"><strong>{{ r.name or "" }}</strong></div>
+                    <div class="cell-muted mono">{{ r.person_id }}</div>
+                    {% if r.person_type %}
+                      <div class="cell-muted">{{ (r.person_type or "student")|capitalize }}</div>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endfor %}
+
+              {% else %}
+                <tr><td colspan="5" class="cell-muted">No configuration.</td></tr>
+              {% endif %}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="panel__bottom">
+          <div>
+            Showing <strong id="showing">0</strong> of <strong id="total">0</strong> rows
+            <span class="cell-muted">•</span>
+            Filter: <span class="mono" id="filterTxt">""</span>
+          </div>
+
+          <div class="pager">
+            <button class="btn" id="prev">Prev</button>
+            <span class="pill">Page <strong id="pageNo">1</strong> / <strong id="pageMax">1</strong></span>
+            <button class="btn" id="next">Next</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer site-footer--compact">
+    <div class="site-footer__inner">
+      <div class="muted">Admin area is protected. The Main Gate kiosk remains public/unlocked.</div>
+      <div class="footer-links">
+        <a href="/admin">Dashboard</a>
+        <a href="/admin/people">People</a>
+        <a href="/admin/gate-logs">Main Gate Log</a>
+        <a href="/admin/student-logs">Student Log</a>
+        <a href="/admin/staff-logs">Staff Log</a>
+        <a href="/logs">All Logs</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Snapshot Modal (gate logs) -->
+  <div id="modal" class="modal" aria-hidden="true" role="dialog" aria-label="Snapshot preview">
+    <div class="modal__card" role="document">
+      <div class="modal__top">
+        <div class="modal__title">
+          <strong id="mTitle">Snapshot</strong>
+          <span class="meta2" id="mSub"></span>
+        </div>
+        <div class="mini-actions">
+          <a id="mOpen" class="btn btn--ghost" href="#" target="_blank" rel="noopener">Open</a>
+          <button id="mClose" class="btn">Close</button>
+        </div>
+      </div>
+      <div class="modal__body">
+        <div class="modal__img"><img id="mImg" alt="Snapshot preview"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function(){
+      const now = new Date();
+      const pad = (n)=> String(n).padStart(2,"0");
+      const stamp = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+      const statNow = document.getElementById("statNow");
+      if (statNow) statNow.textContent = stamp;
+
+      const tbody = document.getElementById("tbody");
+      const q = document.getElementById("q");
+      const pageSizeSel = document.getElementById("pageSize");
+
+      const statCount = document.getElementById("statCount");
+      const showing = document.getElementById("showing");
+      const total = document.getElementById("total");
+      const filterTxt = document.getElementById("filterTxt");
+
+      const prevBtn = document.getElementById("prev");
+      const nextBtn = document.getElementById("next");
+      const pageNo = document.getElementById("pageNo");
+      const pageMax = document.getElementById("pageMax");
+
+      const exportBtn = document.getElementById("exportCsv");
+
+      let rows = Array.from(tbody.querySelectorAll("tr[data-row]"));
+      let filtered = rows.slice();
+      let currentPage = 1;
+      let sortKey = null;
+      let sortDir = 1; // 1 asc, -1 desc
+
+      // Friendly labels for gate passing
+      const passingMap = {
+        "MORNING": "Morning Passing",
+        "AFTERNOON": "Afternoon Passing",
+        "EVENING": "Evening Passing",
+        "OTHER": "Passing (Other Time)"
+      };
+      document.querySelectorAll("[data-passing]").forEach(el=>{
+        const v = (el.getAttribute("data-passing") || "").trim();
+        if(passingMap[v]) el.textContent = passingMap[v];
+      });
+
+      // Snapshot stats (gate logs only)
+      const statSnaps = document.getElementById("statSnaps");
+      if(statSnaps){
+        const snapCount = rows.filter(r => r.querySelector('[data-col="snapshot"] img, [data-col="snapshot"] a.thumb')).length;
+        statSnaps.textContent = String(snapCount);
+      }
+
+      function normalize(s){ return (s || "").toString().toLowerCase().trim(); }
+      function getRowText(tr){ return normalize(tr.textContent); }
+
+      // UPDATED: prefer data-raw over visible text for sort/CSV
+      function getCellValue(tr, key){
+        const el = tr.querySelector(`[data-col="${key}"]`);
+        if(!el) return "";
+        const raw = el.getAttribute("data-raw");
+        return (raw != null && raw !== "") ? raw.trim() : (el.textContent || "").trim();
+      }
+
+      function applyFilter(){
+        const term = normalize(q.value);
+        if (filterTxt) filterTxt.textContent = JSON.stringify(term);
+        if(!term){
+          filtered = rows.slice();
+        }else{
+          filtered = rows.filter(tr => getRowText(tr).includes(term));
+        }
+        currentPage = 1;
+        applySort();
+        render();
+      }
+
+      function applySort(){
+        if(!sortKey) return;
+        filtered.sort((a,b)=>{
+          const av = getCellValue(a, sortKey);
+          const bv = getCellValue(b, sortKey);
+
+          // Date-ish compare for ISO in data-raw
+          if(sortKey === "ts" || sortKey === "created_at"){
+            const ad = Date.parse(av) || 0;
+            const bd = Date.parse(bv) || 0;
+            if(ad !== bd) return (ad - bd) * sortDir;
+          }
+
+          // Numeric compare if both numeric
+          const an = Number(av), bn = Number(bv);
+          const aNumOk = !Number.isNaN(an) && av !== "" && /^[0-9]+(\.[0-9]+)?$/.test(av);
+          const bNumOk = !Number.isNaN(bn) && bv !== "" && /^[0-9]+(\.[0-9]+)?$/.test(bv);
+          if(aNumOk && bNumOk){
+            if(an !== bn) return (an - bn) * sortDir;
+          }
+
+          return av.localeCompare(bv, undefined, {numeric:true, sensitivity:"base"}) * sortDir;
+        });
+      }
+
+      function render(){
+        const pageSize = Number(pageSizeSel.value) || 50;
+        const maxPage = Math.max(1, Math.ceil(filtered.length / pageSize));
+        currentPage = Math.min(currentPage, maxPage);
+
+        const start = (currentPage - 1) * pageSize;
+        const end = start + pageSize;
+        const pageRows = filtered.slice(start, end);
+
+        rows.forEach(r => r.style.display = "none");
+        pageRows.forEach((r, idx)=>{
+          r.style.display = "";
+          const idxCell = r.querySelector("td[data-raw]");
+          if(idxCell) idxCell.textContent = String(start + idx + 1);
+        });
+
+        if (statCount) statCount.textContent = String(filtered.length);
+        if (showing) showing.textContent = String(pageRows.length);
+        if (total) total.textContent = String(filtered.length);
+        if (pageNo) pageNo.textContent = String(currentPage);
+        if (pageMax) pageMax.textContent = String(maxPage);
+
+        if (prevBtn) prevBtn.disabled = currentPage <= 1;
+        if (nextBtn) nextBtn.disabled = currentPage >= maxPage;
+      }
+
+      // Sorting
+      document.querySelectorAll("thead th[data-key]").forEach(th=>{
+        th.addEventListener("click", ()=>{
+          const key = th.getAttribute("data-key");
+          if(!key) return;
+          if(sortKey === key){
+            sortDir *= -1;
+          }else{
+            sortKey = key;
+            sortDir = 1;
+          }
+          applySort();
+          render();
+        });
+      });
+
+      // Pagination
+      if (prevBtn) prevBtn.addEventListener("click", ()=>{
+        currentPage = Math.max(1, currentPage - 1);
+        render();
+      });
+      if (nextBtn) nextBtn.addEventListener("click", ()=>{
+        const pageSize = Number(pageSizeSel.value) || 50;
+        const maxPage = Math.max(1, Math.ceil(filtered.length / pageSize));
+        currentPage = Math.min(maxPage, currentPage + 1);
+        render();
+      });
+
+      // Filter + page size
+      if (q) q.addEventListener("input", applyFilter);
+      if (pageSizeSel) pageSizeSel.addEventListener("change", ()=>{
+        currentPage = 1;
+        render();
+      });
+
+      // Copy ID
+      document.addEventListener("click", async (e)=>{
+        const btn = e.target.closest("[data-copy]");
+        if(!btn) return;
+        const val = btn.getAttribute("data-copy") || "";
+        try{
+          await navigator.clipboard.writeText(val);
+          const old = btn.textContent;
+          btn.textContent = "Copied!";
+          setTimeout(()=> btn.textContent = old, 700);
+        }catch(err){
+          console.error(err);
+          alert("Copy failed (browser permission).");
+        }
+      });
+
+      // CSV Export
+      function escapeCsv(v){
+        const s = (v ?? "").toString();
+        if(/[",\n]/.test(s)) return `"${s.replace(/"/g,'""')}"`;
+        return s;
+      }
+      if (exportBtn) exportBtn.addEventListener("click", ()=>{
+        const visibleCols = Array.from(document.querySelectorAll("thead th"))
+          .map(th => ({ key: th.getAttribute("data-key"), text: th.textContent.replace("↕","").trim() }))
+          .filter(x => x.key && x.key !== "snapshot"); // skip image column
+
+        const lines = [];
+        lines.push(visibleCols.map(c => escapeCsv(c.text)).join(","));
+
+        filtered.forEach(tr=>{
+          const rowVals = visibleCols.map(c => escapeCsv(getCellValue(tr, c.key)));
+          lines.push(rowVals.join(","));
+        });
+
+        const filename =
+          {% if page == 'people' %} "people.csv"
+          {% elif page == 'gate-logs' %} "main_gate_log.csv"
+          {% elif page == 'student-logs' %} "student_log.csv"
+          {% elif page == 'staff-logs' %} "staff_log.csv"
+          {% else %} "export.csv" {% endif %};
+
+        const blob = new Blob([lines.join("\n")], {type:"text/csv;charset=utf-8"});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      });
+
+      // Modal preview (gate logs)
+      const modal = document.getElementById("modal");
+      const mClose = document.getElementById("mClose");
+      const mImg = document.getElementById("mImg");
+      const mTitle = document.getElementById("mTitle");
+      const mSub = document.getElementById("mSub");
+      const mOpen = document.getElementById("mOpen");
+
+      function openModal(src, title, sub){
+        modal.setAttribute("aria-hidden","false");
+        mImg.src = src;
+        mTitle.textContent = title || "Snapshot";
+        mSub.textContent = sub || "";
+        mOpen.href = src;
+      }
+      function closeModal(){
+        modal.setAttribute("aria-hidden","true");
+        mImg.removeAttribute("src");
+      }
+
+      document.addEventListener("click", (e)=>{
+        const btn = e.target.closest("[data-preview]");
+        if(!btn) return;
+        const src = btn.getAttribute("data-preview");
+        const title = btn.getAttribute("data-title") || "Snapshot";
+        const sub = btn.getAttribute("data-sub") || "";
+        if(src) openModal(src, title, sub);
+      });
+      if (mClose) mClose.addEventListener("click", closeModal);
+      if (modal) modal.addEventListener("click", (e)=>{
+        if(e.target === modal) closeModal();
+      });
+      document.addEventListener("keydown", (e)=>{
+        if(e.key === "Escape" && modal && modal.getAttribute("aria-hidden") === "false"){
+          closeModal();
+        }
+      });
+
+      // Initial
+      rows = Array.from(tbody.querySelectorAll("tr[data-row]"));
+      filtered = rows.slice();
+      if (statCount) statCount.textContent = String(filtered.length);
+      applyFilter();
+      render();
+    })();
+  </script>
+</body>
+</html>

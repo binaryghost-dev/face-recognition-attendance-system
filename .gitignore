@@ -1,0 +1,62 @@
+# =========================
+# SECRETS & ENV
+# =========================
+.env
+.env.*
+!.env.example
+
+# =========================
+# RUNTIME DATA (BIOMETRIC PII — CRITICAL)
+# =========================
+data/*
+!data/.gitkeep
+
+# Explicit sensitive paths (belt-and-suspenders)
+data/faces/
+data/snaps/
+data/labels.json
+data/lbph_model.yml
+data/attendance.db
+
+# =========================
+# ALL DATABASE FILES
+# =========================
+*.db
+*.sqlite
+*.sqlite3
+app/data/
+
+# =========================
+# PYTHON BUILD / CACHE
+# =========================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+env/
+attendance/
+*.egg-info/
+dist/
+build/
+
+# =========================
+# IDE & OS
+# =========================
+.idea/
+.vscode/
+*.swp
+*.swo
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# =========================
+# LOGS & TEMP
+# =========================
+logs/
+tmp/
+cache/
+*.log

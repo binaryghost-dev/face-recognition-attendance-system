@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Recent Logs</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
+  <style>
+    body{ 
+      margin:0; 
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans"; 
+    }
+    .page{ 
+      max-width:1100px; 
+      margin:28px auto; 
+      padding:0 16px; 
+    }
+    .head{ 
+      display:flex; 
+      align-items:baseline; 
+      justify-content:space-between; 
+      gap:12px; 
+      margin-bottom:14px; 
+    }
+    h1{ 
+      margin:0; 
+      font-weight:900; 
+      font-size:24px; 
+    }
+    .muted{ 
+      opacity:.8; 
+      font-size: 14px;
+    }
+
+    table.logs{ 
+      width:100%; 
+      border-collapse: collapse; 
+      border-spacing:0; 
+    }
+    table.logs th, table.logs td{ 
+      padding:10px 12px; 
+      border-bottom:1px solid rgba(0,0,0,.1); 
+      text-align:left; 
+    }
+    table.logs th{ 
+      font-size:13px; 
+      text-transform:uppercase; 
+      letter-spacing:.4px; 
+      opacity:.75; 
+    }
+    table.logs tr:hover{ 
+      background: rgba(0,0,0,.03); 
+    }
+    .ts{ 
+      white-space: nowrap; 
+      font-variant-numeric: tabular-nums; 
+    }
+    .role, .source, .act{ 
+      white-space:nowrap; 
+    }
+    .chip{ 
+      display:inline-block; 
+      padding:4px 8px; 
+      border-radius:999px; 
+      font-size:12px; 
+      border:1px solid rgba(0,0,0,.12); 
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+    .toolbar {
+      margin-bottom: 14px;
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div class="head">
+      <h1>Recent Logs</h1>
+      <div class="muted">Combined view (Gate · Classroom · Staff)</div>
+    </div>
+
+    <div class="toolbar muted">
+      <span class="chip">12‑hour time</span>
+      <span class="chip">Newest first</span>
+    </div>
+
+    <table class="logs" aria-label="All recent logs">
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>Person ID</th>
+          <th>Name</th>
+          <th>Role</th>
+          <th>Source</th>
+          <th>Action</th>
+          <th>Snapshot</th>
+        </tr>
+      </thead>
+      <tbody id="log-body">
+        {% for row in rows %}
+        <tr id="log-{{ row.id }}" data-ts="{{ row.timestamp }}">
+          <td class="ts">{{ row.timestamp | fmt_dt }}</td>
+          <td class="mono">{{ row.person_id }}</td>
+          <td>{{ row.name or "Unknown" }}</td>
+          <td class="role">{{ row.role|capitalize if row.role else "-" }}</td>
+          <td class="source">{{ row.source|capitalize }}</td>
+          <td class="act">{{ row.action or "-" }}</td>
+          <td>
+            {% if row.snapshot %}
+              Yes
+            {% else %}
+              -
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="muted">No logs yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </main>
+
+  <script>
+    // Export to CSV functionality
+    function exportToCSV() {
+      const rows = document.querySelectorAll('#log-body tr');
+      const headers = Array.from(document.querySelectorAll('thead th'))
+        .map(th => th.textContent.trim());
+      
+      // CSV escape function
+      const escapeCsv = (val) => {
+        if (val === null || val === undefined) return '';
+        const str = String(val).trim();
+        if (/[",\n]/.test(str)) return `"${str.replace(/"/g, '""')}"`;
+        return str;
+      };
+
+      // Get data from rows
+      const csvData = [headers.map(escapeCsv).join(',')];
+      
+      rows.forEach(row => {
+        if (row.cells.length === 0) return;
+        
+        const rowData = Array.from(row.cells).map(cell => {
+          // For time column, use the raw timestamp from data attribute
+          if (cell.classList.contains('ts')) {
+            return escapeCsv(row.getAttribute('data-ts'));
+          }
+          return escapeCsv(cell.textContent);
+        });
+        
+        csvData.push(rowData.join(','));
+      });
+
+      // Create download link
+      const blob = new Blob([csvData.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `attendance_logs_${new Date().toISOString().slice(0,10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    // Add click-to-copy for IDs
+    document.querySelectorAll('.mono').forEach(el => {
+      el.style.cursor = 'pointer';
+      el.title = 'Click to copy';
+      el.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(el.textContent.trim());
+          const original = el.textContent;
+          el.textContent = 'Copied!';
+          setTimeout(() => el.textContent = original, 1500);
+        } catch (err) {
+          console.error('Failed to copy:', err);
+        }
+      });
+    });
+
+    // Simple client-side sorting
+    document.querySelectorAll('th').forEach(th => {
+      th.style.cursor = 'pointer';
+      th.addEventListener('click', () => {
+        const colIndex = th.cellIndex;
+        const tbody = document.getElementById('log-body');
+        const rows = Array.from(tbody.rows);
+        
+        rows.sort((a, b) => {
+          // Special handling for time column (use data attribute)
+          if (colIndex === 0) {
+            const aTime = new Date(a.getAttribute('data-ts') || a.cells[colIndex].textContent);
+            const bTime = new Date(b.getAttribute('data-ts') || b.cells[colIndex].textContent);
+            return bTime - aTime; // Default to newest first
+          }
+          
+          // Default text comparison for other columns
+          const aVal = a.cells[colIndex].textContent.trim().toLowerCase();
+          const bVal = b.cells[colIndex].textContent.trim().toLowerCase();
+          return aVal.localeCompare(bVal);
+        });
+        
+        // Re-append sorted rows
+        rows.forEach(row => tbody.appendChild(row));
+      });
+    });
+  </script>
+</body>
+</html>

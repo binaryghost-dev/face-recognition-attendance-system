@@ -1,0 +1,16 @@
+Step 1: Open Anaconda Prompt
+
+
+cd app
+
+
+
+
+conda activate attendance
+
+
+
+
+
+
+uvicorn main:app --reload

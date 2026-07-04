@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin • Person Profile</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <style>
+    .shell { padding: 18px 0 26px; }
+    .shell__inner{ max-width: var(--max); margin: 0 auto; padding: 0 16px; }
+    .head{ display:flex; justify-content: space-between; align-items:flex-start; gap: 16px; flex-wrap: wrap; margin: 8px 0 14px; }
+    .head h1{ margin: 0 0 4px 0; font-size: 24px; }
+    .head p{ margin: 0; color: var(--muted); max-width: 70ch; font-size: 14px; }
+
+    .layout{
+      display:grid;
+      grid-template-columns: minmax(260px, 320px) minmax(0, 1.6fr);
+      gap: 18px;
+      align-items:flex-start;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 860px){
+      .layout{ grid-template-columns: 1fr; }
+    }
+
+    .card{
+      background: rgba(255,255,255,0.06);
+      border-radius: var(--radius2);
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow);
+      padding: 14px 14px 16px;
+    }
+    .card h2{
+      margin: 0 0 8px 0;
+      font-size: 18px;
+    }
+    .card small{
+      color: var(--muted);
+    }
+
+    .meta-list{
+      list-style:none;
+      padding:0;
+      margin:8px 0 0 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .meta-list li{
+      display:flex;
+      justify-content:space-between;
+      gap: 10px;
+      padding:4px 0;
+    }
+    .meta-list span:first-child{
+      opacity:.82;
+    }
+    .pill{
+      display:inline-flex;
+      align-items:center;
+      gap: 6px;
+      border-radius:999px;
+      padding: 4px 9px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.06);
+      font-size: 12px;
+      color: var(--muted);
+      white-space:nowrap;
+    }
+    .pill strong{
+      font-weight:700;
+      color: var(--text);
+    }
+    .pill--role{
+      border-color: rgba(45, 212, 191, 0.45);
+      background: rgba(45, 212, 191, 0.08);
+    }
+
+    .summary-grid{
+      display:grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 10px;
+      margin-top: 6px;
+    }
+    .metric{
+      border-radius: 14px;
+      padding: 8px 10px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.10);
+      font-size: 12px;
+    }
+    .metric strong{
+      display:block;
+      font-size: 18px;
+      font-weight: 800;
+      margin-bottom: 2px;
+    }
+    .metric small{
+      display:block;
+      color: var(--muted);
+    }
+
+    .panel{
+      background: rgba(255,255,255,0.06);
+      border-radius: var(--radius2);
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    .panel__top{
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      display:flex;
+      justify-content:space-between;
+      gap:10px;
+      flex-wrap:wrap;
+      align-items:center;
+      background: rgba(255,255,255,0.03);
+    }
+    .panel__top h2{
+      margin:0;
+      font-size: 16px;
+    }
+    .panel__top p{
+      margin:2px 0 0 0;
+      font-size:13px;
+      color: var(--muted);
+    }
+    .panel__body{
+      padding: 0;
+    }
+    .table-wrap{
+      overflow:auto;
+      max-height: min(58vh, 620px);
+    }
+    table{
+      width:100%;
+      border-collapse:separate;
+      border-spacing:0;
+      min-width: 640px;
+    }
+    thead th{
+      position:sticky;
+      top:0;
+      z-index:2;
+      text-align:left;
+      padding: 10px 10px;
+      font-size:13px;
+      background: rgba(10, 12, 18, 0.9);
+      border-bottom: 1px solid rgba(255,255,255,0.14);
+      white-space:nowrap;
+    }
+    tbody td{
+      padding: 9px 10px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      font-size: 13px;
+      vertical-align:middle;
+    }
+    tbody tr:nth-child(odd) td{
+      background: rgba(255,255,255,0.02);
+    }
+    tbody tr:hover td{
+      background: rgba(255,255,255,0.05);
+    }
+    .mono{
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+    .cell-muted{
+      color: rgba(234,240,255,0.65);
+    }
+    .nowrap{ white-space:nowrap; }
+    .chip{
+      display:inline-flex;
+      align-items:center;
+      gap:6px;
+      padding:4px 8px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,0.16);
+      background: rgba(255,255,255,0.06);
+      font-size:11px;
+      color: rgba(234,240,255,0.86);
+      white-space:nowrap;
+    }
+    .chip--loc{
+      border-color: rgba(129,140,248,0.5);
+      background: rgba(129,140,248,0.16);
+    }
+    .chip--dir{
+      border-color: rgba(45,212,191,0.5);
+      background: rgba(45,212,191,0.16);
+    }
+    .btn-row{
+      display:flex;
+      flex-wrap:wrap;
+      gap:8px;
+      margin-top:8px;
+    }
+    .btn-small{
+      font-size:12px;
+      padding:6px 10px;
+      border-radius:999px;
+    }
+    .snap-link{
+      font-size:12px;
+      text-decoration:none;
+      color: #a5b4fc;
+    }
+    .snap-link:hover{
+      text-decoration:underline;
+    }
+  </style>
+</head>
+<body class="admin">
+
+  <!-- Header -->
+  <header class="site-header site-header--solid">
+    <div class="site-header__inner">
+      <a class="brand" href="/admin">
+        <span class="brand__mark">AS</span>
+        <span class="brand__text">
+          <strong>Person Profile</strong>
+          <small>Locked Area</small>
+        </span>
+      </a>
+
+      <nav class="nav">
+        <a class="nav__link" href="/admin">Dashboard</a>
+        <a class="nav__link" href="/admin/people">People</a>
+        <a class="nav__link" href="/admin/gate-logs">Main Gate Log</a>
+        <a class="nav__link" href="/admin/student-logs">Student Log</a>
+        <a class="nav__link" href="/admin/staff-logs">Staff Log</a>
+        <a class="nav__link" href="/logs">All Logs</a>
+        <a class="nav__link" href="/">Landing</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="shell__inner">
+      <div class="head">
+        <div>
+          <h1>{{ person.name }}</h1>
+          <p>
+            Detailed attendance history for
+            <span class="mono">{{ person.person_id }}</span>.
+            Useful for checking this student/staff member's activity over time.
+          </p>
+        </div>
+        <div class="btn-row">
+          <a class="btn btn--ghost btn-small" href="/admin/people">← Back to People</a>
+          <a class="btn btn-small" href="/logs">All Logs</a>
+        </div>
+      </div>
+
+      <div class="layout">
+        <!-- Left: Person info & summary -->
+        <section class="card" aria-label="Person details">
+          <h2>Person Details</h2>
+          <small>Basic info</small>
+
+          <ul class="meta-list">
+            <li>
+              <span>ID</span>
+              <span class="mono">{{ person.person_id }}</span>
+            </li>
+            <li>
+              <span>Name</span>
+              <span>{{ person.name }}</span>
+            </li>
+            <li>
+              <span>Role</span>
+              <span>
+                <span class="pill pill--role">
+                  {{ (person.type or "student")|capitalize }}
+                </span>
+              </span>
+            </li>
+            <li>
+              <span>Enrolled on</span>
+              <span class="mono">
+                {% if person.created_at %}{{ person.created_at | fmt_dt }}{% else %}—{% endif %}
+              </span>
+            </li>
+          </ul>
+
+          <h2 style="margin-top:14px;">Summary</h2>
+          <small>Quick stats (based on loaded events)</small>
+
+          <div class="summary-grid">
+            <div class="metric">
+              <strong>{{ summary.total_events }}</strong>
+              <small>Total events</small>
+            </div>
+            <div class="metric">
+              <strong>{{ summary.classroom_in }}</strong>
+              <small>Classroom IN</small>
+            </div>
+            <div class="metric">
+              <strong>{{ summary.gate }}</strong>
+              <small>Gate passings</small>
+            </div>
+            <div class="metric">
+              <strong>{{ summary.staff }}</strong>
+              <small>Staff kiosk events</small>
+            </div>
+          </div>
+
+          <ul class="meta-list" style="margin-top:10px;">
+            <li>
+              <span>Last seen</span>
+              <span class="mono">
+                {% if summary.last_ts %}
+                  {{ summary.last_ts | fmt_dt }}
+                {% else %}
+                  —
+                {% endif %}
+              </span>
+            </li>
+            <li>
+              <span>First seen</span>
+              <span class="mono">
+                {% if summary.first_ts %}
+                  {{ summary.first_ts | fmt_dt }}
+                {% else %}
+                  —
+                {% endif %}
+              </span>
+            </li>
+          </ul>
+
+          <p style="margin-top:12px; font-size:12px; color:var(--muted);">
+            Note: These stats are calculated from the latest {{ events|length }} events loaded for this person.
+          </p>
+        </section>
+
+        <!-- Right: Event table -->
+        <section class="panel" aria-label="Attendance history">
+          <div class="panel__top">
+            <div>
+              <h2>Attendance History</h2>
+              <p>
+                Latest events for this person
+                (Gate, Classroom, and Staff kiosks). Times are shown in local timezone.
+              </p>
+            </div>
+          </div>
+          <div class="panel__body">
+            {% if events %}
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Time</th>
+                      <th>Location</th>
+                      <th>Direction</th>
+                      <th>Snapshot</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for e in events %}
+                    <tr>
+                      <td class="cell-muted mono nowrap">{{ loop.index }}</td>
+                      <td class="mono nowrap">
+                        {{ e.ts | fmt_dt }}
+                      </td>
+                      <td>
+                        <span class="chip chip--loc">
+                          {{ e.location|capitalize }}
+                        </span>
+                      </td>
+                      <td>
+                        <span class="chip chip--dir">
+                          {{ e.direction }}
+                        </span>
+                      </td>
+                      <td class="cell-muted">
+                        {% if e.snapshot %}
+                          <a class="snap-link" href="/admin/media/{{ e.snapshot }}" target="_blank" rel="noopener">
+                            Open snapshot
+                          </a>
+                        {% else %}
+                          —
+                        {% endif %}
+                      </td>
+                    </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            {% else %}
+              <div style="padding:12px 14px; font-size:13px; color:var(--muted);">
+                No events recorded yet for this person.
+              </div>
+            {% endif %}
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer site-footer--compact">
+    <div class="site-footer__inner">
+      <div class="muted">Per-person profile view – helps quickly review activity for any student or staff member.</div>
+      <div class="footer-links">
+        <a href="/admin">Dashboard</a>
+        <a href="/admin/people">People</a>
+        <a href="/logs">All Logs</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
